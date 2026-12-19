@@ -14,7 +14,16 @@ git clone https://github.com/Rael211/canva-linux && cd canva-linux && ./install.
 
 Then start **Canva** from your app menu. Click "Log in through browser", sign in, and let the browser open Canva.
 
-Needs `curl`, `bsdtar` (libarchive), `strings` (binutils) and `python3`. If `icoutils` is installed you also get the Canva icon.
+Needs `curl`, `bsdtar`, `strings` and `python3` (the installer prints the exact command if one is missing):
+
+| Distro | Install the tools |
+|---|---|
+| Debian / Ubuntu / Mint | `sudo apt install curl libarchive-tools binutils python3 icoutils` |
+| Fedora | `sudo dnf install curl bsdtar binutils python3 icoutils` |
+| openSUSE | `sudo zypper install curl bsdtar binutils python3 icoutils` |
+| Arch / Manjaro | `sudo pacman -S --needed curl libarchive binutils python icoutils` |
+
+`icoutils` is optional and gives you the Canva icon.
 Installs into `~/.local/opt/canva`; nothing needs root.
 
 Arch users can build a package instead: `makepkg -si` in this folder.
@@ -29,7 +38,7 @@ Canva's desktop app is an Electron app written in JavaScript with no Windows-onl
 recognises Windows and macOS, so a 9-line starter (`resources/app/shim.js`) reports Windows to it and loads Canva's
 unmodified code (`canva.asar`) on the Linux build of the same Electron version.
 
-Tested on Arch-based KDE Plasma 6 (Wayland), Canva 1.130.0, Electron 45.1.0.
+Tested: the app on Arch-based KDE Plasma 6 (Wayland); the installer on Arch, Ubuntu 24.04, Debian 12, Fedora 41 and openSUSE Tumbleweed. Canva 1.130.0, Electron 45.1.0.
 
 ## Known limits
 

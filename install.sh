@@ -7,19 +7,38 @@ CANVA_VERSION="${CANVA_VERSION:-1.130.0}"
 CANVA_URL="https://desktop-release.canva.com/Canva%20Setup%20${CANVA_VERSION}.exe"
 DEST="${DEST:-$HOME/.local/opt/canva}"
 APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-need() { command -v "$1" >/dev/null 2>&1 || { echo "Missing: $1 ($2)"; exit 1; }; }
-need curl curl; need bsdtar "libarchive / bsdtar"; need sha256sum coreutils; need strings binutils
+MISSING=""
+for c in curl bsdtar strings python3 sha256sum; do command -v "$c" >/dev/null 2>&1 || MISSING="$MISSING $c"; done
+if [ -n "$MISSING" ]; then
+  echo "Missing:$MISSING. Install the tools first:"
+  echo "  Debian / Ubuntu / Mint:  sudo apt install curl libarchive-tools binutils python3"
+  echo "  Fedora:                  sudo dnf install curl bsdtar binutils python3"
+  echo "  openSUSE:                sudo zypper install curl bsdtar binutils python3"
+  echo "  Arch / Manjaro:          sudo pacman -S --needed curl libarchive binutils python"
+  echo "  (optional, for the icon: icoutils)"
+  exit 1
+fi
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 echo "1/5 Downloading Canva ${CANVA_VERSION} for Windows from canva.com..."
-curl -fL --progress-bar -o "$W/canva-setup.exe" "$CANVA_URL"
-mkdir "$W/win"; bsdtar -xf "$W/canva-setup.exe" -C "$W/win"
+if [ -n "${CANVA_SETUP_FILE:-}" ]; then cp "$CANVA_SETUP_FILE" "$W/canva-setup.exe"; else curl -fL --progress-bar -o "$W/canva-setup.exe" "$CANVA_URL"; fi
+mkdir "$W/win"
+if ! bsdtar -xf "$W/canva-setup.exe" -C "$W/win" 2>/dev/null; then
+  # older libarchive (Debian, Ubuntu, Fedora) cannot find the 7z archive inside the installer; cut it out first
+  python3 - "$W/canva-setup.exe" "$W/app.7z" <<'P'
+import sys
+d = open(sys.argv[1], "rb").read(); i = d.find(b"7z\xbc\xaf\x27\x1c")
+if i < 0: sys.exit("no 7z archive found in the Canva installer")
+open(sys.argv[2], "wb").write(d[i:])
+P
+  bsdtar -xf "$W/app.7z" -C "$W/win"
+fi
 [ -f "$W/win/resources/app.asar" ] || { echo "Unexpected installer layout (no resources/app.asar)"; exit 1; }
 EV=$(strings -n 8 "$W/win/Canva.exe" | grep -oE 'Electron/[0-9]+\.[0-9]+\.[0-9]+' | head -1 | cut -d/ -f2)
 [ -n "$EV" ] || { echo "Could not read the Electron version from Canva.exe"; exit 1; }
 case "$(uname -m)" in x86_64) EA=x64;; aarch64) EA=arm64;; *) echo "Unsupported CPU: $(uname -m)"; exit 1;; esac
 echo "2/5 Downloading the official Electron ${EV} for Linux (${EA}) from GitHub..."
 EZ="electron-v${EV}-linux-${EA}.zip"; EB="https://github.com/electron/electron/releases/download/v${EV}"
-curl -fL --progress-bar -o "$W/$EZ" "$EB/$EZ"; curl -fsSL -o "$W/SHASUMS256.txt" "$EB/SHASUMS256.txt"
+if [ -n "${ELECTRON_ZIP_FILE:-}" ]; then cp "$ELECTRON_ZIP_FILE" "$W/$EZ"; else curl -fL --progress-bar -o "$W/$EZ" "$EB/$EZ"; fi; curl -fsSL -o "$W/SHASUMS256.txt" "$EB/SHASUMS256.txt"
 echo "3/5 Verifying the Electron checksum..."
 ( cd "$W" && grep " \*$EZ\$" SHASUMS256.txt | sed 's/ \*/  /' | sha256sum -c - )
 echo "4/5 Installing to $DEST..."
